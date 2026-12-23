@@ -17,3 +17,13 @@ def test_incidencia_reprogramada_vuelve_a_en_ruta():
     respuesta = cliente.post("/envios/AQP-10577/eventos", json={"estado": "En ruta"})
     assert respuesta.status_code == 201
     assert respuesta.json()["estado"] == "En ruta"
+
+
+
+
+def test_incidencia_no_vuelve_a_en_almacen():
+    incidencia = cliente.post("/envios/AQP-10577/eventos", json={"estado": "Incidencia"})
+    assert incidencia.status_code == 201
+    respuesta = cliente.post("/envios/AQP-10577/eventos", json={"estado": "En almacén"})
+    assert respuesta.status_code == 409
+    assert cliente.get("/envios/AQP-10577").json()["estado"] == "Incidencia"
