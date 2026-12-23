@@ -18,6 +18,14 @@ FORMATO_CODIGO = re.compile(r"(LIM|AQP|TRU)-\d{5}")
 MENSAJE_FORMATO = "El código debe tener el formato LIM-48213: prefijo de ciudad (LIM, AQP o TRU), guion y 5 dígitos."
 HORA_PERU = timezone(timedelta(hours=-5))
 
+TRANSICIONES = {
+    "Registrado": {"En almacén"},
+    "En almacén": {"En ruta"},
+    "En ruta": {"Entregado", "Incidencia"},
+    "Incidencia": {"En almacén"},
+    "Entregado": set(),
+}
+
 
 class Evento(BaseModel):
     estado: Literal["Registrado", "En almacén", "En ruta", "Entregado", "Incidencia"]
@@ -46,6 +54,9 @@ def registrar_evento(codigo: str, evento: Evento):
     envio = ENVIOS.get(codigo)
     if envio is None:
         raise HTTPException(status_code=404, detail=f"No encontramos un envío con el código {codigo}.")
+    if evento.estado not in TRANSICIONES[envio["estado"]]:
+        mensaje = f"No se puede pasar de {envio['estado']} a {evento.estado}."
+        raise HTTPException(status_code=409, detail=mensaje)
     nuevo_evento = {"estado": evento.estado, "fecha": datetime.now(HORA_PERU).isoformat(timespec="seconds")}
     envio["historial"].append(nuevo_evento)
     envio["estado"] = evento.estado
